@@ -93,7 +93,55 @@ CREATE TABLE COUPON(
 		ON DELETE CASCADE
         ON UPDATE CASCADE);
         
+-- INSERTING VALUES --
+
+INSERT INTO ZIP(Zipcode, State)
+	VALUES
+		(65201, 'MO'),
+        (46060, 'IN');
+   
+INSERT INTO CARD(Card_num, Card_exp)
+	VALUES
+		('1111222233334444', '2027-05-31'),
+        ('4444333322221111', '2028-09-30');
+        
+INSERT INTO CUSTOMER(Email, Cname, Street_num, Street_name, Zipcode, Card_num)
+	VALUES
+		('joe@email.com', 'Joe Doe', 4444, 'Main St.', 65201, 1111222233334444),
+        ('jane@email.com', 'Jane Doe', 2222, 'Secondary St.', 46060, 4444333322221111);
 	
+INSERT INTO ORDERS(Order_num, Num_items, Cust_email)
+	VALUES
+		(1111, 4, 'joe@email.com'),
+        (2222, 2, 'jane@email.com');
+
+INSERT INTO CATEGORY(Cat_name, C_description, Picture)
+	VALUES
+		('Shirt', 'T-Shirt', true);
+
+INSERT INTO PRODUCT(Pname, Prod_id, P_description, Price, 
+					Small_count, Med_count, Large_count, Cat_name)	
+	VALUES
+		('Green Shirt', 1212, 'Green T-Shirt, Sleeves', 10.50,
+		4, 5, 6, 'Shirt'),
+		('Blue Shirt', 1111, 'Blue T-Shirt, No sleeves', 11.50,
+		4, 5, 6, 'Shirt');
+        
+INSERT INTO PRICE(Order_num, Subtotal, Shipping, Payment_type)
+	VALUES
+		(1111, 35, 7.5, 'credit_card'),
+        (2222, 20, 8, 'PayPal');
+
+INSERT INTO CONSISTS_OF(Order_num, Prod_id, Quantity)
+	VALUES
+		(1111, 1212, 4),
+        (2222, 1111, 2);
+        
+INSERT INTO COUPON(Order_num, Coupon_price)
+	VALUES
+		(1111, 3.5);
+
+        
         
     
     
