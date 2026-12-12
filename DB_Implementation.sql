@@ -63,7 +63,8 @@ CREATE TABLE PRICE(
 	Order_num		INT				PRIMARY KEY,
 	Subtotal		DECIMAL(10,2)	NOT NULL,
     Shipping		DECIMAL(10,2),
-    Payment_type	VARCHAR(20) 	NOT NULL
+    Payment_type	VARCHAR(20) 	NOT NULL,
+    Total			FLOAT,			# derived in script
 		CHECK (payment_type IN ('credit_card', 'apple_pay', 'PayPal', 'other')),
 	CONSTRAINT fk_price_order_num
 		FOREIGN KEY (Order_num) REFERENCES ORDERS(Order_num)
@@ -73,7 +74,9 @@ CREATE TABLE PRICE(
 CREATE TABLE CONSISTS_OF(
 	Order_num		INT,
     Prod_id			INT,
-    Quantity		INT,
+    L_quantity		INT,
+    M_quantity		INT,
+    S_quantity		INT,
 	PRIMARY KEY(Order_num, Prod_id),
 	CONSTRAINT fk_consists_of_order_num
 		FOREIGN KEY (Order_num) REFERENCES ORDERS(Order_num)
@@ -127,25 +130,26 @@ INSERT INTO PRODUCT(Pname, Prod_id, P_description, Price,
 		('Blue Shirt', 1111, 'Blue T-Shirt, No sleeves', 11.50,
 		4, 5, 6, 'Shirt');
         
-INSERT INTO PRICE(Order_num, Subtotal, Shipping, Payment_type)
+INSERT INTO PRICE(Order_num, Subtotal, Shipping, Payment_type, total)
 	VALUES
-		(1111, 35, 7.5, 'credit_card'),
-        (2222, 20, 8, 'PayPal');
+		(1111, 35, null, 'credit_card', null),
+        (2222, 20, null, 'PayPal', null);
 
-INSERT INTO CONSISTS_OF(Order_num, Prod_id, Quantity)
+INSERT INTO CONSISTS_OF(Order_num, Prod_id, L_quantity, M_quantity, S_quantity)
 	VALUES
-		(1111, 1212, 4),
-        (2222, 1111, 2);
+		(1111, 1212, 4, 0, 0),
+        (1111, 1111, 2, 1, 0),
+        (2222, 1212, 1, 0, 0),
+        (2222, 1111, 2, 0, 0);
         
 INSERT INTO COUPON(Order_num, Coupon_price)
 	VALUES
 		(1111, 3.5);
 
-        
+
         
     
     
-	
- 
- 
+
+
  
