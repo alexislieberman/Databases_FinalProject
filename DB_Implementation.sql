@@ -62,7 +62,8 @@ CREATE TABLE PRODUCT(
 CREATE TABLE PRICE(
 	Order_num		INT				PRIMARY KEY,
 	Subtotal		DECIMAL(10,2)	NOT NULL,
-    Shipping		DECIMAL(10,2),
+    Shipping_price	DECIMAL(10,2),  #determined by distance and package size
+    Shipping_dist	DECIMAL(10,2),
     Payment_type	VARCHAR(20) 	NOT NULL,
     CONSTRAINT chk_payment_type
 		CHECK (payment_type IN ('credit_card', 'apple_pay', 'PayPal', 'other')),
@@ -184,17 +185,17 @@ INSERT INTO PRODUCT(Pname, Prod_id, P_description, Price,
 		1, 0, 2, 'Hat');
 
 # Subtotal is a 0 placeholder (NOT NULL); script fills Subtotal and Shipping
-INSERT INTO PRICE(Order_num, Subtotal, Shipping, Payment_type)
+INSERT INTO PRICE(Order_num, Subtotal, Shipping_price, Shipping_dist, Payment_type)
 	VALUES
-		(1001, 0, null, 'credit_card'),
-		(1002, 0, null, 'credit_card'),
-		(1003, 0, null, 'credit_card'),
-		(1004, 0, null, 'PayPal'),
-		(1005, 0, null, 'apple_pay'),
-		(1006, 0, null, 'other'),
-		(1007, 0, null, 'credit_card'),
-		(1008, 0, null, 'credit_card'),
-		(1009, 0, null, 'credit_card');
+		(1001, 0, null, null, 'credit_card'),
+		(1002, 0, null, null, 'credit_card'),
+		(1003, 0, null, null, 'credit_card'),
+		(1004, 0, null, null, 'PayPal'),
+		(1005, 0, null, null, 'apple_pay'),
+		(1006, 0, null, null, 'other'),
+		(1007, 0, null, null, 'credit_card'),
+		(1008, 0, null, null, 'credit_card'),
+		(1009, 0, null, null, 'credit_card');
 
 # Columns are (Order_num, Prod_id, L, M, S)
 INSERT INTO CONSISTS_OF(Order_num, Prod_id, L_quantity, M_quantity, S_quantity)
@@ -222,12 +223,6 @@ INSERT INTO SEARCH_HISTORY(Cust_email, Prod_id)
 		('maria@email.com', 2002),
 		('sam@email.com', 1111),
 		('tom@email.com', 3001);
-
-INSERT INTO COUPON(Order_num, Cat_name, Coupon_price)
-	VALUES
-		(1001, 'Shirt', 3.50),
-		(1002, 'Shirt', 2.00),
-		(1004, 'Pants', 5.00);
 
 
         
