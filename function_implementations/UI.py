@@ -1,18 +1,5 @@
 """
 **** AI GENERATED ******
-Shopping database UI for MySQL (Tkinter) - a thin runner for your scripts.
-
-The UI does no business logic. It collects inputs, calls your classes exactly
-as written, and shows whatever they print and return (or the traceback).
-
-    Calc Shipping -> shippingCalculation(cnx, cursor, order_num).calc_shipping()
-    Process Order -> makeOrder(cursor, cnx, order_num).make_order()
-    Coupons       -> offerCouponForSH(cnx, cursor, email, percentage).offerCouponBasedOnSearch()
-
-Run from the folder holding makeOrder.py, shippingCalculations.py,
-offerCoupon.py and methods.py: 
-    pip install --upgrade mysql-connector-python pandas pgeocode
-    python shopping_ui_mysql.py
 """
 import contextlib
 from decimal import Decimal, ROUND_HALF_UP
