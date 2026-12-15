@@ -14,27 +14,37 @@ class makeOrder():
         self.email_contents=[]
 
     def make_order(self):
-        self.cust_email = select_query_df(self.cursor, f'''SELECT Cust_email FROM ORDERS 
-                                                        WHERE Order_num={self.order_num}''')['Cust_email'][0]
-    #1. Check quantities and invetory
-        able_to, items = self.check_quantities_v_inventory()
-        if not able_to:
+        email_df = select_query_df(self.cursor, f'''SELECT Cust_email FROM ORDERS 
+                                                        WHERE Order_num={self.order_num}''')
+        #check data is propogated
+        if email_df.empty:
+            print("ERROR: NO ORDERS IN DATABASE")
+            return False, None, None
+
+        self.cust_email= email_df['Cust_email'][0]
+
+    #1. Check order fulfillment status
+        if self.check_status():
+            to_strings(self.email_contents, "Order already fulfilled")
+            return False, self.cust_email, self.email_contents
+        
+    #2. Check quantities and invetory
+        able_to_fulfill, items = self.check_inventory()
+        for r in items.itertuples():
+            to_strings(self.email_contents, f'''{r.Pname} (Prod {r.Prod_id}) x {r.Total_purchased}\n ({r.S_quantity}Small, {r.M_quantity}Med, {r.L_quantity}Large)''')
+        
+        if not able_to_fulfill:
             to_strings(self.email_contents, 'ERROR: Not enough inventory to make requested order:')
-            for r in items.itertuples():
-                to_strings(self.email_contents, f'''{r.Pname} (Prod {r.Prod_id}) x {r.Total_purchased}\n ({r.S_quantity}Small, {r.M_quantity}Med, {r.L_quantity}Large)''')
             self.cnx.rollback()
             return False, self.cust_email, self.email_contents
-        else:
-            to_strings(self.email_contents, "Enough inventory!")
-            for r in items.itertuples():
-                to_strings(self.email_contents, f'''{r.Pname} (Prod {r.Prod_id}) x {r.Total_purchased}\n ({r.S_quantity}Small, {r.M_quantity}Med, {r.L_quantity}Large)''')
-            self.items=items
+        
+        self.items=items
 
-    #2. Calculate subtotal
+    #3. Calculate subtotal
         self.subtotal = self.calc_subtotal()
         to_strings(self.email_contents, f'Subtotal: ${self.subtotal:.2f}')
 
-    #3. Calculate tax=4%, shipping, coupons
+    #4. Calculate tax=4%, shipping, coupons
         #tax:
         self.tax = self.calc_tax(self.subtotal)
         to_strings(self.email_contents, f'Tax: ${self.tax:.2f}')
@@ -45,19 +55,17 @@ class makeOrder():
             to_strings(self.email_contents, "ERROR: Shipping has not been calculated, cannot make order.")
             self.cnx.rollback()
             return False, self.cust_email, self.email_contents
-        else:    
-            to_strings(self.email_contents, f'Distance to zip: {self.dist:.2f}mi. \nShipping Price: ${self.shipping:.2f}. ')
+        to_strings(self.email_contents, f'Distance to zip: {self.dist:.2f}mi. \nShipping Price: ${self.shipping:.2f}. ')
 
-        
         #coupons:
         self.coupon_price = self.calc_coupons()
         to_strings(self.email_contents, f'Coupons Value: ${self.coupon_price:.2f}')
 
-    #4. Calculate total:
+    #5. Calculate total:
         self.total = self.calc_total()
         to_strings(self.email_contents, f'\nTotal: ${self.total:.2f}')
 
-    #5. Check payment (all steps passed):
+    #6. Check payment (all steps passed):
         payment_processed, self.card = self.check_payments()
         if not payment_processed:
             self.cnx.rollback()
@@ -67,16 +75,24 @@ class makeOrder():
             to_strings(self.email_contents, f"Num: {self.card['Card_num'][0]}")
             to_strings(self.email_contents, f"Exp: {self.card['Card_exp'][0]:%m-%Y}")
 
-    #6. Decrement inventory
+    #7. Decrement inventory
         self.decrement_inventory()
 
-    #7. Commit changes, send email:
+    #8. Commit changes, send email:
+        self.update_status()
         self.cnx.commit()
         self.cursor.close()
         return True, self.cust_email, self.email_contents
 
 
-    def check_quantities_v_inventory(self):
+    def check_status(self):
+        status = select_query_df(self.cursor, f'''SELECT Order_status
+                                                 FROM ORDERS
+                                                 WHERE Order_num={self.order_num}''')
+        return bool(status['Order_status'][0])
+
+    
+    def check_inventory(self):
         self.quantities_df = select_query_df(self.cursor, f'''SELECT CO.Order_num, CO.Prod_id, 
                                                                     CO.S_quantity, CO.M_quantity, CO.L_quantity,
                                                                     P.Small_count, P.Med_count, P.Large_count, P.Price
@@ -102,7 +118,7 @@ class makeOrder():
                 self.quantities_df['Med_count'][i] < self.quantities_df['M_quantity'][i] or
                 self.quantities_df['Large_count'][i] < self.quantities_df['L_quantity'][i]):
                 return False, items
-            return True, items
+        return True, items
 
     def calc_subtotal(self):
         df = self.quantities_df
@@ -123,13 +139,13 @@ class makeOrder():
                                                 WHERE Order_num={self.order_num}''')
         price, dist = shipping['Shipping_price'][0], shipping['Shipping_dist'][0]
         if price:
-            price, dist = float(price), float(dist)
+            price, dist = round(float(price), 2), round(float(dist),2)
         return price, dist
 
     def calc_coupons(self):
         #check for coupons
         val=0.0
-        coupons = select_query_df(self.cursor, f'SELECT * FROM COUPON WHERE Order_num={self.order_num}')
+        coupons = select_query_df(self.cursor, f'SELECT * FROM COUPON WHERE Cust_email="{self.cust_email}"')
         if len(coupons)==0:
             return val
         
@@ -141,7 +157,7 @@ class makeOrder():
         return round(matched['Coupon_price'].astype(float).sum(), 2)
 
     def calc_total(self):
-        return round(self.subtotal + self.tax + self.shipping - self.coupon_price, 2)
+        return max(0, round(self.subtotal + self.tax + self.shipping - self.coupon_price, 2))
 
     def check_payments(self):
         payments = select_query_df(self.cursor, f'SELECT * FROM PRICE WHERE Order_num={self.order_num}')
@@ -154,6 +170,9 @@ class makeOrder():
                                                 JOIN CUSTOMER AS C ON C.Email=O.Cust_email
                                                 JOIN CARD ON C.Card_num=CARD.Card_num
                                                 WHERE O.Order_num={self.order_num}''')
+        if card.empty:
+            to_strings(self.email_contents, "NO CARD FOUND")
+            return False, None
         if len(str(card['Card_num'][0])) != 16:
             to_strings(self.email_contents, "ERROR: Card number not in correct format.")
             return False, None
@@ -180,3 +199,7 @@ class makeOrder():
                                                             FROM CONSISTS_OF AS CO
                                                             JOIN PRODUCT AS P ON CO.Prod_id = P.Prod_id
                                                             WHERE CO.Order_num = {self.order_num}''')
+    def update_status(self):
+        self.cursor.execute(f'''UPDATE ORDERS
+                                SET Order_status=1
+                                WHERE Order_num={self.order_num}''')

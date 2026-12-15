@@ -10,40 +10,42 @@ class offerCouponForSH():
 
     def offerCouponBasedOnSearch(self):
         search_history=self.customerSearchHistCategories()
+        if search_history is False:
+            return
 
-        item_cats_price = {}
-        for order_num, group in search_history.dropna(subset=['Order_num']).groupby('Order_num'):
-            item_cats_price[int(order_num)] = group[['Cat_name', 'Price']].values.tolist()
+        # one coupon per searched category, based on most expensive item
+        cat_price = (search_history.groupby('Cat_name')['Price']
+                            .max().reset_index().values.tolist())
 
-        for order, cat_price in item_cats_price.items():
-            coupon_offered=self.offerCoupon(order, cat_price)
-
-        if coupon_offered:
+        coupons_offered = self.offerCoupon(cat_price)
+        if len(coupons_offered)>0:
             print("Coupons successfully added.")
         else:
             print("No related coupons to be added.")
 
         self.cnx.commit()
         self.cursor.close()
-        return coupon_offered
+        return coupons_offered
 
 
     def customerSearchHistCategories(self):
-        df=select_query_df(self.cursor, f'''SELECT O.Order_num, P.Cat_name, P.Price
+        df=select_query_df(self.cursor, f'''SELECT SH.Prod_id, P.Cat_name, P.Price
                                             FROM SEARCH_HISTORY AS SH
                                             JOIN PRODUCT AS P ON SH.Prod_id=P.Prod_id
-                                            JOIN ORDERS AS O ON O.Cust_email=SH.Cust_email
                                             WHERE SH.Cust_email = "{self.email}"''')
+        if df.empty:
+            print("EMAIL NOT FOUND")
+            return False
         df['Price'] = df['Price'].astype(float)
-        return df[['Cat_name', 'Price', 'Order_num']]
+        return df[['Cat_name', 'Price', 'Prod_id']]
 
 
-    def offerCoupon(self, order, item_cats_price):
+    def offerCoupon(self, item_cats_price):
         coupons=[]
-        for i in range(len(item_cats_price)):
-            coupon=[order, item_cats_price[i][0], round(self.percentage*item_cats_price[i][1],2)]
-            coupons.append(coupon)
-            self.cursor.execute(f'''INSERT INTO COUPON (Order_num, Cat_name, Coupon_price) 
-                                    VALUES ({coupon[0]}, "{coupon[1]}", {coupon[2]})
+        for cat, price in item_cats_price:
+            value = round(self.percentage * price, 2)
+            coupons.append([self.email, cat, value])
+            self.cursor.execute(f'''INSERT INTO COUPON (Cust_email, Cat_name, Coupon_price) 
+                                    VALUES ("{self.email}", "{cat}", {value})
                                     ON DUPLICATE KEY UPDATE Coupon_price = VALUES(Coupon_price)''')
         return coupons

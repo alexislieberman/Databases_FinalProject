@@ -2,13 +2,6 @@ DROP DATABASE IF EXISTS shopping;
 CREATE DATABASE shopping;
 USE shopping;
 
-# ZIP table created due to zipcode -> state transitive dependency (maintain 3NF)
-CREATE TABLE ZIP(
-	Zipcode			CHAR(5)		PRIMARY KEY
-		CHECK (Zipcode REGEXP '^[0-9]{5}$'),
-	State			VARCHAR(2)	NOT NULL
-		CHECK (State REGEXP '^[A-Z]{2}$'));
-
 # CARD table created due to card details transitive dependency (maintain 3NF)
 CREATE TABLE CARD(
 	Card_num	VARCHAR(16)		PRIMARY KEY,
@@ -21,10 +14,6 @@ CREATE TABLE CUSTOMER(
     Street_num		INT,
     Street_name		VARCHAR(50),
     Zipcode			CHAR(5),
-	CONSTRAINT fk_customer_zip
-        FOREIGN KEY (Zipcode) REFERENCES ZIP(Zipcode)
-        ON UPDATE CASCADE
-        ON DELETE SET NULL,
     Card_num	VARCHAR(16),
 	CONSTRAINT fk_customer_card
         FOREIGN KEY (Card_num) REFERENCES CARD(Card_num)
@@ -32,9 +21,10 @@ CREATE TABLE CUSTOMER(
         ON DELETE SET NULL);
         
  CREATE TABLE ORDERS(
-	Order_num	INT				PRIMARY KEY,
-    Num_items 	INT,
-    Cust_email	VARCHAR(100) 	NOT NULL,
+	Order_num		INT				PRIMARY KEY,
+    Num_items 		INT,
+    Cust_email		VARCHAR(100) 	NOT NULL,
+    Order_status	BOOLEAN,
     CONSTRAINT fk_orders_cust_email
 		FOREIGN KEY(Cust_email)	REFERENCES CUSTOMER(Email)
         ON UPDATE CASCADE
@@ -103,12 +93,12 @@ CREATE TABLE SEARCH_HISTORY(
     
         
 CREATE TABLE COUPON(
-	Order_num		INT,
+	Cust_email		VARCHAR(100),
 	Cat_name		VARCHAR(30),
     Coupon_price	DECIMAL(10,2),
-    PRIMARY KEY(Order_num, Cat_name),
-	CONSTRAINT fk_coupon_order_num
-		FOREIGN KEY (Order_num) REFERENCES ORDERS(Order_num)
+    PRIMARY KEY(Cust_email, Cat_name),
+	CONSTRAINT fk_coupon_email
+		FOREIGN KEY (Cust_email) REFERENCES CUSToMER(Email)
 		ON DELETE CASCADE
         ON UPDATE CASCADE,
 	CONSTRAINT fk_coupon_category_name
@@ -117,19 +107,6 @@ CREATE TABLE COUPON(
         ON UPDATE CASCADE);
         
 -- INSERTING VALUES *AI generated--
--- INSERTING VALUES --
-
-# Real US ZIPs, since pgeocode needs them to compute distance
-INSERT INTO ZIP(Zipcode, State)
-	VALUES
-		('65201', 'MO'),	# Columbia (ships from here)
-		('65203', 'MO'),
-		('65101', 'MO'),	# Jefferson City
-		('63101', 'MO'),	# St. Louis
-		('64106', 'MO'),	# Kansas City
-		('60601', 'IL'),	# Chicago
-		('46204', 'IN'),	# Indianapolis
-		('80202', 'CO');	# Denver
 
 INSERT INTO CARD(Card_num, Card_exp)
 	VALUES
@@ -150,17 +127,17 @@ INSERT INTO CUSTOMER(Email, Cname, Street_num, Street_name, Zipcode, Card_num)
 		('tom@email.com', 'Tom Reyes', 15, 'Lake Dr.', '80202', NULL),
 		('ava@email.com', 'Ava Kim', 700, 'Cedar Ct.', '65203', NULL);
 
-INSERT INTO ORDERS(Order_num, Num_items, Cust_email)
+INSERT INTO ORDERS(Order_num, Num_items, Cust_email, Order_status)
 	VALUES
-		(1001, 5, 'joe@email.com'),		# credit card, coupon
-		(1002, 4, 'jane@email.com'),	# credit card, coupon
-		(1003, 4, 'maria@email.com'),	# credit card, no coupon
-		(1004, 6, 'sam@email.com'),		# PayPal, coupon
-		(1005, 9, 'tom@email.com'),		# apple_pay, farthest shipping tier
-		(1006, 1, 'ava@email.com'),		# other, nearby
-		(1007, 2, 'chen@email.com'),	# fails: expired card
-		(1008, 1, 'olivia@email.com'),	# fails: bad card number
-		(1009, 11, 'joe@email.com');	# fails: not enough inventory
+		(1001, 5, 'joe@email.com', false),		# credit card, coupon
+		(1002, 4, 'jane@email.com', false),	# credit card, coupon
+		(1003, 4, 'maria@email.com', false),	# credit card, no coupon
+		(1004, 6, 'sam@email.com', false),		# PayPal, coupon
+		(1005, 9, 'tom@email.com', false),		# apple_pay, farthest shipping tier
+		(1006, 1, 'ava@email.com', false),		# other, nearby
+		(1007, 2, 'chen@email.com', false),	# fails: expired card
+		(1008, 1, 'olivia@email.com', false),	# fails: bad card number
+		(1009, 11, 'joe@email.com', false);	# fails: not enough inventory
 
 INSERT INTO CATEGORY(Cat_name, C_description, Picture)
 	VALUES

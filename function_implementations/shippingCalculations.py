@@ -12,16 +12,29 @@ class shippingCalculation():
 
 
     def calc_shipping(self):
+        if self.check_status():
+            print("Order already fulfilled")
+            return None, None
         distance, cost = self.find_distance_cost()
         if cost is None:
             return distance, cost
-        self.cost = self.add_size_bonus(cost)
+        self.cost = round(self.add_size_bonus(cost),2)
         self.cursor.execute(f'''UPDATE PRICE 
                                 SET Shipping_price={self.cost}, Shipping_dist={distance} 
                                 WHERE Order_num={self.order_num}''')
         self.cnx.commit()
         self.cursor.close()
-        return self.cost, distance
+        return self.cost, round(distance,2)
+
+    def check_status(self):
+        status = select_query_df(self.cursor, f'''SELECT Order_status
+                                                 FROM ORDERS
+                                                 WHERE Order_num={self.order_num}''')
+
+        if status.empty:
+            print("order not found.")
+            return True
+        return bool(status['Order_status'][0])
 
     def find_distance_cost(self):
         #       dist        cost
@@ -29,7 +42,8 @@ class shippingCalculation():
                 100    :    10,
                 200    :    20,
                 500    :    30,
-                1000   :    50}
+                1000   :    50,
+                10000  :    100}
         
         zipcode = select_query_df(self.cursor, f'''SELECT Order_num, Cust_email, Zipcode
                                                     FROM ORDERS AS O 
@@ -37,11 +51,12 @@ class shippingCalculation():
                                                     WHERE Order_num={self.order_num}''')['Zipcode'][0]
         #calculate distance to shipping location
         dist = pgeocode.GeoDistance('US').query_postal_code(str(zipcode), self.ship_from) * 0.6213712 #convert km to miles
+        cost=None
         for distance, price in edges.items():
             if dist<distance:
                 cost=price
                 break
-        if not cost:
+        if cost==0:
             print('ERROR: ZIPCODE not found. Please ship elsewhere')
             return None, None
         return round(dist,2), round(cost,2)
